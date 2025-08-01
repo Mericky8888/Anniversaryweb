@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Special World For You</title>
+
+    <!-- Google Fonts: Playfair Display (Headings) & Manrope (as a substitute for Satoshi) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Manrope:wght@400;700&display=swap" rel="stylesheet">
+    
+    <!-- Satoshi font from Fontshare -->
+    <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,700&display=swap" rel="stylesheet">
+
+
+    <!-- Libraries (Three.js for 3D, GSAP for animations, canvas-confetti for finale) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.11.4/gsap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0c0a09;
+            --font-heading: 'Playfair Display', serif;
+            --font-body: 'Satoshi', 'Manrope', sans-serif;
+            --text-primary: #e4e4e7; /* Light gray/off-white */
+            --text-secondary: #a1a1aa;
+            --brand-pink: #f472b6;
+            --brand-red: #ef4444;
+
+            /* Aurora Colors */
+            --aurora-pink: hsla(333, 70%, 55%, 0.4);
+            --aurora-purple: hsla(282, 82%, 54%, 0.3);
+            --aurora-blue: hsla(210, 89%, 60%, 0.3);
+            --aurora-gold: hsla(35, 90%, 60%, 0.3);
+        }
+
+        /* === GLOBAL STYLES & RESET === */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            font-family: var(--font-body);
+            color: var(--text-primary);
+        }
+
+        /* === BACKGROUND LAYERS === */
+        #aurora-background {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                radial-gradient(ellipse at 20% 80%, var(--aurora-pink), transparent 50%),
+                radial-gradient(ellipse at 80% 90%, var(--aurora-gold), transparent 50%),
+                radial-gradient(ellipse at 50% 20%, var(--aurora-purple), transparent 50%),
+                radial-gradient(ellipse at 90% 10%, var(--aurora-blue), transparent 50%);
+            background-size: 200% 200%;
+            animation: breathe 25s linear infinite;
+            z-index: 1;
+        }
+
+        @keyframes breathe {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        #three-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+        }
+
+        /* === MAIN CONTENT WRAPPER === */
+        main {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        /* === PROGRESS BAR === */
+        .progress-container {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            max-width: 400px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+            border-radius: 4px;
+            z-index: 99;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, var(--brand-pink), var(--brand-red));
+            border-radius: 4px;
+            transition: width 0.8s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* === CONTENT CARDS (STEPS) === */
+        .step-card {
+            position: absolute;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            width: 90%;
+            max-width: 500px;
+            padding: 2.5rem;
+            background: rgba(12, 10, 9, 0.6); /* Darker semi-transparent */
+            backdrop-filter: blur(16px) saturate(180%);
+            -webkit-backdrop-filter: blur(16px) saturate(180%);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            visibility: hidden; /* Controlled by GSAP */
+            opacity: 0;
+        }
+        .step-card.active {
+            visibility: visible;
+        }
+        
+        /* === TYPOGRAPHY === */
+        .step-card .icon {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            line-height: 1;
+        }
+        
+        .icon-heart-pulse {
+            animation: pulse 2s infinite cubic-bezier(0.4, 0, 0.6, 1);
+        }
+        
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                text-shadow: 0 0 5px #f472b680, 0 0 10px #f472b680, 0 0 15px #f472b680;
+            }
+            50% {
+                transform: scale(1.1);
+                text-shadow: 0 0 10px #f472b6, 0 0 20px #f472b6, 0 0 40px #f472b6;
+            }
+        }
+        
+        .step-card h1, .step-card h2 {
+            font-family: var(--font-heading);
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(90deg, #fff, #fccbf3);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .step-card h1 {
+            font-size: clamp(2rem, 8vw, 2.5rem);
+        }
+
+        .step-card h2 {
+            font-size: clamp(1.8rem, 7vw, 2.2rem);
+        }
+        
+        .step-card p {
+            font-size: clamp(0.9rem, 4vw, 1.1rem);
+            line-height: 1.7;
+            max-width: 350px;
+            color: var(--text-primary);
+            margin-bottom: 2rem;
+        }
+
+        /* === BUTTONS === */
+        .btn {
+            font-family: var(--font-body);
+            font-weight: 700;
+            font-size: 1rem;
+            padding: 0.8rem 2rem;
+            border: none;
+            border-radius: 9999px;
+            color: white;
+            background: linear-gradient(90deg, var(--brand-pink), var(--brand-red));
+            box-shadow: 0 0 15px 0px rgba(239, 68, 68, 0.4);
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            will-change: transform;
+        }
+        
+        .btn:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 0 25px 0px rgba(239, 68, 68, 0.6);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+        
+        /* === STEP 3: BENTO GRID === */
+        .bento-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            width: 100%;
+            margin-bottom: 2rem;
+        }
+        .bento-card {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 1rem;
+            border-radius: 16px;
+            text-align: left;
+        }
+        .bento-card h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+        .bento-card p {
+            font-size: 0.85rem;
+            line-height: 1.5;
+            color: var(--text-secondary);
+            margin-bottom: 0;
+        }
+        .bento-card-large {
+            grid-column: span 2;
+        }
+        @media (max-width: 450px) {
+            .bento-grid {
+                grid-template-columns: 1fr;
+            }
+            .bento-card-large {
+                grid-column: span 1;
+            }
+        }
+
+        /* === STEP 4: POLAROID === */
+        .polaroid-container {
+            perspective: 1000px;
+            margin-bottom: 1.5rem;
+        }
+        .polaroid {
+            background-color: white;
+            padding: 1rem 1rem 3rem 1rem;
+            border-radius: 4px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transform: rotate3d(0, 1, 0, 10deg) rotate3d(1, 0, 0, -5deg);
+            transition: transform 0.3s ease;
+        }
+        .polaroid img {
+            width: 100%;
+            max-width: 250px;
+            display: block;
+        }
+        .polaroid-caption {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: var(--font-heading);
+            color: #555;
+            font-size: 1rem;
+        }
+        
+        /* === STEP 5: FINALE === */
+        #final-wish-text {
+            opacity: 0; /* Controlled by GSAP */
+            font-family: var(--font-heading);
+            font-size: 1.5rem;
+            margin-top: -1rem;
+            background: linear-gradient(90deg, var(--brand-pink), var(--brand-red));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+    </style>
+</head>
+<body>
+
+    <div id="aurora-background"></div>
+    <canvas id="three-canvas"></canvas>
+
+    <div class="progress-container">
+        <div class="progress-bar"></div>
+    </div>
+<!-- Elfsight Background Music | Untitled Background Music -->
+<script src="https://static.elfsight.com/platform/platform.js" async></script>
+<div class="elfsight-app-ba467524-12c8-4cef-a9da-5cc34e36d52e" data-elfsight-app-lazy></div>
+    <main>
+        <!-- Step 1: The Grand Welcome -->
+        <div id="step-1" class="step-card active">
+            <div class="icon icon-heart-pulse">❤️</div>
+            <h1>Hey Beautiful,</h1>
+            <p>I built a little site for you, just to bring a smile to your face and show you how much I love you.</p>
+            <button class="btn" data-next="1">Let's Begin</button>
+        </div>
+
+        <!-- Step 2: The Core Message -->
+        <div id="step-2" class="step-card">
+            <div class="icon">🎉</div>
+            <h1>Happy Anniversary!</h1>
+            <p>Another year of you making my world brighter. Your existence is a gift, and I'm so lucky to have you.</p>
+            <button class="btn" data-next="2">There's more...</button>
+        </div>
+
+        <!-- Step 3: The Reasons Why -->
+        <div id="step-3" class="step-card">
+            <h2>A Few Things I Adore About You</h2>
+            <div class="bento-grid">
+                <div class="bento-card bento-card-large">
+                    <h3>✨ Your Unmatched Love</h3>
+                    <p>The genuine love you show to me is something truly rare and beautiful.</p>
+                </div>
+                <div class="bento-card">
+                    <h3>😊 That Smile</h3>
+                    <p>It's a work of art.</p>
+                </div>
+                <div class="bento-card bento-card-large">
+                    <h3>🌟 Your Patience</h3>
+                    <p>Your patience for me is something all I can ask for. Being around you makes everything feel more safe and calm.</p>
+                </div>
+            </div>
+            <button class="btn" data-next="3">Remember this?</button>
+        </div>
+        
+        <!-- Step 4: The Shared Memory -->
+        <div id="step-4" class="step-card">
+            <h2>That One Time...</h2>
+            <div class="polaroid-container">
+                <div class="polaroid">
+                    <a href="https://ibb.co/99ZXTk5t"><img src="https://i.ibb.co/Z62s8pDm/photo-2025-08-01-09-01-30.jpg" alt="photo-2025-08-01-09-01-30" border="0" /></a>
+                    <span class="polaroid-caption">My favorite memory.</span>
+                </div>
+            </div>
+            <p>Every moment with you feels like a scene from a movie I'd watch on repeat.</p>
+            <button class="btn" data-next="4">One last thing...</button>
+        </div>
+
+        <!-- Step 5: The Birthday Wish & Finale -->
+        <div id="step-5" class="step-card">
+            <div class="icon">🎂</div>
+            <h2>My Wish For Us</h2>
+            <p>With every beat of my heart, I love you more. Thank you for sharing your life with me, for making me a better man. May our love continue to blossom with every passing year. Happy anniversary, my everything.</p>
+            <div id="final-wish-text">Happy Anniversary! mumumu ❤️</div>
+            <button id="celebrate-btn" class="btn">Celebrate!</button>
+        </div>
+    </main>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // === THREE.JS 3D HEARTS SETUP ===
+        let scene, camera, renderer, hearts = [];
+        const canvas = document.getElementById('three-canvas');
+
+        function initThree() {
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 50;
+
+            renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+            scene.add(ambientLight);
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1);
+            directionalLight.position.set(5, 5, 5);
+            scene.add(directionalLight);
+
+            // Create Heart Shape
+            const heartShape = new THREE.Shape();
+            heartShape.moveTo(25, 25);
+            heartShape.bezierCurveTo(25, 25, 20, 0, 0, 0);
+            heartShape.bezierCurveTo(-30, 0, -30, 35, -30, 35);
+            heartShape.bezierCurveTo(-30, 55, -10, 77, 25, 95);
+            heartShape.bezierCurveTo(60, 77, 80, 55, 80, 35);
+            heartShape.bezierCurveTo(80, 35, 80, 0, 50, 0);
+            heartShape.bezierCurveTo(35, 0, 25, 25, 25, 25);
+
+            const extrudeSettings = { depth: 8, bevelEnabled: true, bevelSegments: 2, steps: 2, bevelSize: 1, bevelThickness: 1 };
+            const geometry = new THREE.ExtrudeGeometry(heartShape, extrudeSettings);
+            
+            // Create Hearts
+            for (let i = 0; i < 25; i++) {
+                const material = new THREE.MeshStandardMaterial({
+                    color: new THREE.Color(`hsl(${330 + Math.random() * 30}, 100%, ${60 + Math.random() * 15}%)`),
+                    metalness: 0.1,
+                    roughness: 0.2,
+                });
+                const heart = new THREE.Mesh(geometry, material);
+                
+                heart.position.set(
+                    (Math.random() - 0.5) * 100,
+                    (Math.random() - 0.5) * 100,
+                    (Math.random() - 0.5) * 50
+                );
+                
+                const scale = Math.random() * 0.02 + 0.01;
+                heart.scale.set(scale, scale, scale);
+                
+                heart.rotation.set(
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI,
+                    Math.random() * Math.PI
+                );
+
+                heart.userData = {
+                    baseY: heart.position.y,
+                    driftSpeed: Math.random() * 0.01,
+                    driftAngle: Math.random() * Math.PI * 2,
+                };
+                
+                hearts.push(heart);
+                scene.add(heart);
+            }
+
+            animate();
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            hearts.forEach(heart => {
+                heart.rotation.x += 0.005;
+                heart.rotation.y += 0.005;
+                
+                heart.userData.driftAngle += heart.userData.driftSpeed;
+                heart.position.y = heart.userData.baseY + Math.sin(heart.userData.driftAngle) * 5;
+            });
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.addEventListener('resize', onWindowResize);
+        initThree();
+        
+        // === GSAP & STEP NAVIGATION LOGIC ===
+        const steps = document.querySelectorAll('.step-card');
+        const nextButtons = document.querySelectorAll('.btn[data-next]');
+        const progressBar = document.querySelector('.progress-bar');
+        const totalSteps = steps.length;
+
+        gsap.set(steps, { autoAlpha: 0, scale: 0.9, y: -20 });
+        gsap.set("#step-1", { autoAlpha: 1, scale: 1, y: 0 });
+
+        function goToStep(stepIndex) {
+            const currentStep = document.querySelector('.step-card.active');
+            const nextStep = document.getElementById(`step-${stepIndex + 1}`);
+            
+            if (!nextStep) return;
+            
+            const tl = gsap.timeline({
+                onStart: () => {
+                    currentStep.classList.remove('active');
+                },
+                onComplete: () => {
+                    nextStep.classList.add('active');
+                }
+            });
+
+            tl.to(currentStep, { autoAlpha: 0, scale: 0.9, y: -20, duration: 0.5, ease: 'power2.in' })
+              .to(nextStep, { autoAlpha: 1, scale: 1, y: 0, duration: 0.6, ease: 'power2.out' }, '-=0.2');
+
+            // Update progress bar
+            const progress = (stepIndex / (totalSteps - 1)) * 100;
+            gsap.to(progressBar, { width: `${progress}%`, duration: 0.8, ease: 'expo.out' });
+        }
+        
+        nextButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const nextStepIndex = parseInt(button.dataset.next, 10);
+                goToStep(nextStepIndex);
+            });
+        });
+        
+        // === POLAROID HOVER EFFECT ===
+        const polaroid = document.querySelector('.polaroid');
+        polaroid.addEventListener('mousemove', (e) => {
+            const rect = polaroid.getBoundingClientRect();
+            const x = e.clientX - rect.left - rect.width / 2;
+            const y = e.clientY - rect.top - rect.height / 2;
+            
+            const rotateX = (y / rect.height) * -20;
+            const rotateY = (x / rect.width) * 20;
+
+            gsap.to(polaroid, {
+                rotationY: rotateY,
+                rotationX: rotateX,
+                transformPerspective: 1000,
+                ease: 'power1.out',
+                duration: 0.5
+            });
+        });
+
+        polaroid.addEventListener('mouseleave', () => {
+            gsap.to(polaroid, {
+                rotationY: 10,
+                rotationX: -5,
+                ease: 'elastic.out(1, 0.3)',
+                duration: 1.5
+            });
+        });
+
+        // === FINALE SEQUENCE ===
+        const celebrateBtn = document.getElementById('celebrate-btn');
+        celebrateBtn.addEventListener('click', () => {
+            const finaleTl = gsap.timeline();
+            
+            finaleTl.to(celebrateBtn, { autoAlpha: 0, y: 10, duration: 0.3, ease: 'power2.in' })
+                    .set(celebrateBtn, { display: 'none' })
+                    .to("#final-wish-text", { autoAlpha: 1, y: -10, duration: 0.8, ease: 'back.out(1.7)' })
+                    .add(() => {
+                        // Start confetti
+                        const duration = 5 * 1000;
+                        const animationEnd = Date.now() + duration;
+                        const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 100 };
+
+                        function randomInRange(min, max) {
+                            return Math.random() * (max - min) + min;
+                        }
+
+                        const interval = setInterval(() => {
+                            const timeLeft = animationEnd - Date.now();
+                            if (timeLeft <= 0) return clearInterval(interval);
+
+                            const particleCount = 50 * (timeLeft / duration);
+                            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 } }));
+                            confetti(Object.assign({}, defaults, { particleCount, origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 } }));
+                        }, 250);
+                        
+                        // Custom emoji confetti
+                        setTimeout(() => confetti({
+                            particleCount: 100,
+                            spread: 180,
+                            startVelocity: 60,
+                            origin: { y: 0.6 },
+                            shapes: ['emoji'],
+                            scalar: 2,
+                            shapeOptions: {
+                                emoji: { value: ['❤️', '💖', '✨', '🎉'] }
+                            }
+                        }), 500);
+                    })
+                    .to(hearts.map(h => h.position), {
+                        y: '+=150', // Float up
+                        x: 'random(-100, 100)',
+                        z: 'random(-50, 50)',
+                        duration: 5,
+                        stagger: 0.05,
+                        ease: 'power2.inOut'
+                    }, "<")
+                    .to(hearts.map(h => h.material), {
+                        opacity: 0,
+                        duration: 4,
+                        ease: 'power2.in'
+                    }, "<1");
+        });
+    });
+    </script>
+</body>
+</html>
